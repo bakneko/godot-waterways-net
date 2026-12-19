@@ -11,13 +11,15 @@ config_version=5
 [application]
 
 config/name="waterways_net"
-run/main_scene="res://TestAssets/main_test.tscn"
-config/features=PackedStringArray("4.3", "C#", "Forward Plus")
+run/main_scene="res://TestAssets/smoke_test.tscn"
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
 [debug]
 
-gdscript/warnings/exclude_addons=false
+gdscript/warnings/directory_rules={
+"res://addons": 1
+}
 gdscript/warnings/inference_on_variant=1
 gdscript/warnings/native_method_override=1
 
@@ -27,4 +29,4 @@ project/assembly_name="waterways_net"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/waterways_net/plugin.cfg", "res://addons/zylann.hterrain/plugin.cfg")
+enabled=PackedStringArray("res://addons/waterways_net/plugin.cfg")

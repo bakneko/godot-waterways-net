@@ -1,5 +1,24 @@
 # Godot 4 Waterways (.NET)
 
+> **Fork: bakneko/godot-waterways-net — Godot 4.8 .NET + Terrain3D**
+>
+> - Target: Godot 4.8 stable mono (C# / .NET 10), `Godot.NET.Sdk/4.8.0`.
+> - Verified: `dotnet build waterways_net.csproj` → 0 warnings, 0 errors; `godot --headless --path . --quit-after 120` → `WATERWAYS_SMOKE_PASS`; with Terrain3D 1.1.0 → `TERRAIN3D_PROBE_PASS`.
+> - Default main scene is the dependency-free `TestAssets/smoke_test.tscn`. The original `TestAssets/main_test.tscn` demo still needs Zylann's HeightMap terrain plugin (not bundled, plugin no longer enabled by default).
+>
+> ### Terrain3D integration
+>
+> Terrain3D is optional and not bundled. The addon talks to it through its GDExtension API (`ClassDB`) and has no compile-time Terrain3D reference, so it still builds without Terrain3D installed.
+>
+> - `RiverManager.Terrain3DPath`: optional path to a Terrain3D node. Empty = find the first Terrain3D node in the edited/current scene.
+> - `RiverManager.Terrain3DSurfaceOffset`: height added to the sampled terrain surface (default 0.05).
+> - `RiverManager.SnapCurveToTerrain3D()`: sets each Curve point Y to `Terrain3D.data.get_surface_height(global_position)` (falls back to `get_height`) plus the offset. Points outside loaded regions or on holes are skipped with a warning. Returns the number of updated points.
+> - In the editor: select a RiverManager → `River` menu → `Fit Curve to Terrain3D` (undoable).
+>
+> This only aligns the water surface. It does not sculpt terrain: first carve a river bed in Terrain3D. Use `RiverFloatSystem.GetWaterHeight()` for the existing water-height queries.
+>
+> `TestAssets/smoke_test.tscn` is the headless smoke test (RiverManager mesh, GetWaterHeight, GetWaterFlowDirection, no-Terrain3D fallback).
+
 <p align="center">
  <img height=260 src="https://github.com/Tshmofen/waterways-net/blob/main/Images/river_flow.gif"/>
  <img height=260 src="https://github.com/Tshmofen/waterways-net/blob/main/Images/waterfall.gif"/>
@@ -35,7 +54,7 @@ Main Differences
 
 # FAQ
 * Addon is throwing errors when I'm trying to enable it, what should I do?
-  * It's likely the aftermath of using .NET version of Godot. First of all be sure that you've created a solution with `Project` -> `Tools` -> `C#` -> `Create C# Solution` and make sure that it is using `.NET 8.0` (in `.csproj`). After that just build the project and it will generate .NET binaries, now reload Godot and enable the addon - it should now read the scripts correctly.
+  * It's likely the aftermath of using .NET version of Godot. First of all be sure that you've created a solution with `Project` -> `Tools` -> `C#` -> `Create C# Solution` and make sure that it is using `.NET 10.0` (in `.csproj`) for Godot 4.8 (upstream Godot 4.3 used `.NET 8.0`). After that just build the project and it will generate .NET binaries, now reload Godot and enable the addon - it should now read the scripts correctly.
 
 # Notes
 - It is not included here, but `test_net_assets` are actually using Zylann's `HeightMap terrain plugin`, so before accessing the test correctly you should [[download it]](https://github.com/Zylann/godot_heightmap_plugin) and place it in the `addons` folder. If something goes wrong, try use version `1.7.2`, that was used by me during development.

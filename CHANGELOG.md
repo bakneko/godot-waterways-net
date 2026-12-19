@@ -1,5 +1,12 @@
 Changelog
 =========
+1.0.2 - Godot 4.8 .NET + Terrain3D fork
+-----
+- Upgraded the project to Godot 4.8 stable mono: Godot.NET.Sdk/4.8.0, net10.0, project feature 4.8.
+- Added optional Terrain3D integration without compile-time dependency: RiverManager.SnapCurveToTerrain3D(), Terrain3DPath, Terrain3DSurfaceOffset, and an undoable "Fit Curve to Terrain3D" River menu action.
+- Added a dependency-free headless smoke test (TestAssets/smoke_test.tscn) and made it the default main scene.
+- Removed the missing zylann.hterrain editor plugin from the default enabled plugin list; the original main_test.tscn demo still expects that optional addon.
+
 1.0.0 - Major Code Rework
 -----
 - Completely re-structured and rewrote the systems to be split into several helper classes and utils.

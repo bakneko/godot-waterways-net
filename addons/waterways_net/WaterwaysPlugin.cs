@@ -69,7 +69,37 @@ public partial class WaterwaysPlugin : EditorPlugin
                 undoRedo.GetHistoryUndoRedo(riverId).ClearHistory();
                 GD.PushWarning("RiverManager UndoRedo history was cleared.");
                 break;
+
+            case RiverMenuActionType.FitToTerrain3D:
+                FitRiverToTerrain3D();
+                break;
         }
+    }
+
+    private void FitRiverToTerrain3D()
+    {
+        if (RiverManager == null)
+        {
+            return;
+        }
+
+        var curve = RiverManager.Curve;
+        var oldPositions = new System.Collections.Generic.List<Vector3>();
+        for (var i = 0; i < curve.PointCount; i++)
+        {
+            oldPositions.Add(curve.GetPointPosition(i));
+        }
+
+        var undoRedo = GetUndoRedo();
+        undoRedo.CreateAction("Fit River to Terrain3D");
+        undoRedo.AddDoMethod(RiverManager, "SnapCurveToTerrain3D");
+        for (var i = 0; i < oldPositions.Count; i++)
+        {
+            undoRedo.AddUndoMethod(curve, Curve3D.MethodName.SetPointPosition, i, oldPositions[i]);
+        }
+
+        undoRedo.AddUndoMethod(RiverManager, BaseMeshGenerator.MethodName.UpdateMesh);
+        undoRedo.CommitAction();
     }
 
     private void AddCustomType(string type, string @base, string scriptPath, string iconPath)
