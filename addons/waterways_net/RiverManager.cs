@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using Waterways.Data;
 
 namespace Waterways;
@@ -52,8 +52,10 @@ public partial class RiverManager : BaseMeshGenerator
 
     protected override void HandleMeshDuplication()
     {
+        var material = CurrentShaderMaterial;
         ShaderSettings = ShaderSettings.Duplicate() as RiverShaderSettings;
-        _shaderSettings.Material = CurrentShaderMaterial;
+        // ShaderSettings.Duplicate() 会经默认构造器重建 Material；保留外面的原始自定义材质。
+        _shaderSettings.Material = material;
     }
 
     public override void _Ready()
