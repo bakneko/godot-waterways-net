@@ -1,128 +1,127 @@
-# Godot 4 Waterways (.NET)
+# Godot Waterways
 
-> **Fork: bakneko/godot-waterways-net — Godot 4.8 .NET + Terrain3D**
->
-> - Target: Godot 4.8 stable mono (C# / .NET 10), `Godot.NET.Sdk/4.8.0`.
-> - Verified: `dotnet build waterways_net.csproj` → 0 warnings, 0 errors; `godot --headless --path . --quit-after 120` → `WATERWAYS_SMOKE_PASS`; with Terrain3D 1.1.0 → `TERRAIN3D_PROBE_PASS`.
-> - Default main scene is the dependency-free `TestAssets/smoke_test.tscn`. The original `TestAssets/main_test.tscn` demo still needs Zylann's HeightMap terrain plugin (not bundled, plugin no longer enabled by default).
->
-> ### Terrain3D integration
->
-> Terrain3D is optional and not bundled. The addon talks to it through its GDExtension API (`ClassDB`) and has no compile-time Terrain3D reference, so it still builds without Terrain3D installed.
->
-> - `RiverManager.Terrain3DPath`: optional path to a Terrain3D node. Empty = find the first Terrain3D node in the edited/current scene.
-> - `RiverManager.Terrain3DSurfaceOffset`: height added to the sampled terrain surface (default 0.05).
-> - `RiverManager.SnapCurveToTerrain3D()`: sets each Curve point Y to `Terrain3D.data.get_surface_height(global_position)` (falls back to `get_height`) plus the offset. Points outside loaded regions or on holes are skipped with a warning. Returns the number of updated points.
-> - In the editor: select a RiverManager → `River` menu → `Fit Curve to Terrain3D` (undoable).
->
-> This only aligns the water surface. It does not sculpt terrain: first carve a river bed in Terrain3D. Use `RiverFloatSystem.GetWaterHeight()` for the existing water-height queries.
->
-> `TestAssets/smoke_test.tscn` is the headless smoke test (RiverManager mesh, GetWaterHeight, GetWaterFlowDirection, no-Terrain3D fallback).
+一个**完全自包含、与具体游戏工程解耦**的 Godot 4.8 mono（C#）河道插件：用贝塞尔曲线生成带流向的河面网格，提供水面高度与流向查询，并可选对接 Terrain3D。
 
-<p align="center">
- <img height=260 src="https://github.com/Tshmofen/waterways-net/blob/main/Images/river_flow.gif"/>
- <img height=260 src="https://github.com/Tshmofen/waterways-net/blob/main/Images/waterfall.gif"/>
-</p>
+插件仓库根目录即插件目录（含 `plugin.cfg`），不包含 `project.godot` 或 `.csproj`，可直接作为 Git Submodule 挂进任意 Godot 4.8 .NET 工程。
 
-It is a port to `Godot 4`/`.NET 8.0` of a tool to generate river meshes with correct flow based on bezier curves. Visit the original page if you are interested in also using baking in the river, though, only for Godot 3: [https://github.com/Arnklit/Waterways](https://github.com/Arnklit/Waterways).  
+## 核心特点
 
-Note that starting from `v0.1.3` I've changed and removed some of the systems in `Waterways`, if you want the version with all the original features - use branch [original-net](https://github.com/Tshmofen/waterways-net/tree/original-net). Though, this version is not supported anymore and no fixes will be published for it in the future. 
+- **拿来即用，不挑目录名**：插件内部脚本、着色器、贴图、图标与场景资源全部通过 `ScriptPathAttribute` 和相对路径解析，不写死 `addons/` 下的文件夹名。
+- **无外部工程依赖**：代码不引用任何业务项目的类、Autoload、主题或场景；Terrain3D 通过 `ClassDB` 动态访问，没有编译期依赖，未安装 Terrain3D 时照常编译运行。
+- **独立的示例场景**：`example/river_example.tscn` 自带地面、相机、灯光、弯曲河道、浮力查询与漂浮方块，可直接运行；`example/smoke_test.tscn` 是无头冒烟测试。
+- **可选的 Terrain3D 贴合**：`RiverManager.SnapCurveToTerrain3D()` 与编辑器 `River → Fit Curve to Terrain3D` 可把曲线点贴到 Terrain3D 表面；未安装时安全返回 0。
 
-Even though the intention of the original plugin was to implement flow baking I didn't really found it much useful - mesh generation and the instruments to create rivers with nice-and-correct flow across the curve is much more interesting for me, so that's the main focus of this particular addon.
+## 目录结构
 
-Main Differences
----
-* **The baking is removed** because of the many issues I was experiencing in using it.
-  * Flow baking was generally leading to really messy/not-pleasant results and the default behavior where flow just follows the main curve is much more nice IMHO, the pure flow is also allows for waterfall-like river bends, unlike the original bake result.
-  * Height baking was heavily dependent on some strange camera positions and wasn't enginereed well enough to work for all the possible river locations. Besides that that when I was testing it was providing really bad height calculations, leading to unsmooth river floating. It turned out easier to just replace it with more straight forward, but much more reliable collision shape generation with raycasting to acquire correct heights.
-* Most of the GUI was removed because of the redundancy. The only remaining GUI part (and the most important one) is **the tools menu** that is appearing when user clicks on `RiverManager` node.
-* `RiverGizmo` is reworked to be much more **user-friendly**.
-  * The river path is now transparent when is not selected and doesn't loop.
-  * New nodes are being added to either `end` or `start` curve point depending on the distance, instead of always being added to the end.
-  * Rivers are now actually selectable, you don't need to search for it in the editor tree anymore.
-* Another big improvement is the **support of nodes duplication**, you can just now copy the `RiverManager` and it will do everything to create a complete copy automatically.
-* The whole `Buoyant` system was removed and replaced with **the new `FloatSystem`** that will be providing *correct* water height and waterflow through public methods `GetWaterHeight` and `GetWaterFlowDirection`. Note, that now `GetWaterHeight` returns global height of the river at any given point instead of not-so-obvious altitude above water. You can find example of the integration with this system as well as some code for floating objects in the [test_net_assets](https://github.com/Tshmofen/waterways-net/tree/main/TestAssets) folder.
-* `Lava` and `Debug` **shaders are removed**.
-  * `Lava` shader just wasn't working for `Godot 4` and I'm not really interested in porting it.
-  * `Deubg` shader was mostly useful for baking, and now doesn't provide any useful insights. 
-* The special node for **floating objects is not present anymore**, I feel like just providing public interface to acquire flow direction and height is much more flexible, and the user can decide how to use it without any restrictions (or copy the code from the test implementation).
-* **Whole plugin is now implemented using `C#`**. I have rewritten it completely, and hope the code quality is now much better. A lot of things were incapsulated in own special classes to decrease complexity, improve readbility, remove any copy-paste and just decrese the general scope of the plugin.
+```
+plugin.cfg                   插件清单（仓库根即插件目录）
+WaterwaysPlugin.cs           编辑器插件入口：注册 RiverManager / RiverFloatSystem 自定义类型与 River 工具条
+common/                      共享数据与路径解析
+  WaterwaysPaths.cs          由编译期 ScriptPath 推导插件根目录，支持任意挂载目录名
+  ConstraintConstants.cs     River 工具条约束常量
+  ConstraintType.cs          曲线点约束类型
+  MaterialConstant.cs        默认材质常量
+  RiverShaderSettings.cs     河面材质参数资源（[GlobalClass]）
+  ShaderType.cs              内置 / 自定义着色器类型
+river/                       运行时节点
+  BaseMeshGenerator.cs       河道网格生成基类（曲线采样、网格构建、复制处理）
+  RiverManager.cs            可摆入场景的河道节点（曲线、宽度、材质）
+  RiverManager.Terrain3D.cs  可选的 Terrain3D 表面高度贴合
+  RiverFloatSystem.cs        水面高度与流向查询（带 trimesh 碰撞）
+ui/                          编辑器界面与 Gizmo
+  RiverControl.cs            选中 RiverManager 时显示的 River 工具条
+  river_control.tscn         River 工具条场景
+  RiverGizmo.cs              曲线控制点、宽度手柄与约束编辑
+  GizmoMaterials.cs / HandleState.cs / HandleType.cs / RiverEditMode.cs / RiverMenuActionType.cs
+util/                        内部辅助
+  HandlesHelper.cs / MeshGeneratorHelper.cs / PropertyGenerator.cs
+  RiverCurveHelper.cs / RiverShaderHelper.cs / Terrain3DCompat.cs
+shaders/river.gdshader       默认河面着色器
+textures/                    默认法线、泡沫与流动噪声贴图
+icons/                       自定义类型与工具条图标
+example/                     自包含示例与冒烟测试
+  river_example.tscn         可运行示例：弯曲河道、漂浮方块与水面查询
+  smoke_test.tscn            无头冒烟测试场景
+  WaterwaysSmokeTest.cs      冒烟测试脚本
+  floating_cube.tscn / FloatingCube.cs / FloatSpawner.cs / ObjectDestroyer.cs  浮力示例组件
+docs/THIRD_PARTY.md          上游来源与许可说明
+tools/run_example.ps1        在隔离临时宿主工程里运行示例场景
+```
 
-#### No additional licenses applied, just do not forget to mention the original authors and, well, enjoy the cool rivers! :)
+## 安装方式
 
-![Waterways-NET Add-on for Godot 4](https://github.com/Tshmofen/waterways-net/blob/main/Images/river_test_editor.png)
+### 方式 A：Git Submodule 挂载（推荐）
 
-# FAQ
-* Addon is throwing errors when I'm trying to enable it, what should I do?
-  * It's likely the aftermath of using .NET version of Godot. First of all be sure that you've created a solution with `Project` -> `Tools` -> `C#` -> `Create C# Solution` and make sure that it is using `.NET 10.0` (in `.csproj`) for Godot 4.8 (upstream Godot 4.3 used `.NET 8.0`). After that just build the project and it will generate .NET binaries, now reload Godot and enable the addon - it should now read the scripts correctly.
+在宿主 Godot C# 工程根目录执行：
 
-# Notes
-- It is not included here, but `test_net_assets` are actually using Zylann's `HeightMap terrain plugin`, so before accessing the test correctly you should [[download it]](https://github.com/Zylann/godot_heightmap_plugin) and place it in the `addons` folder. If something goes wrong, try use version `1.7.2`, that was used by me during development.
-- Test assets will likely will not work on Godot 4.0, because of `[GlobalClass]` annotations. You can just remove them and rebuild to make it compatible again, just new nodes will not be visible in the search. 
+```bash
+git submodule add -b main https://github.com/bakneko/godot-waterways.git addons/godot-waterways
+```
 
-# Documentatation
+宿主工程编译时会自动把 `addons/godot-waterways/**/*.cs` 一起编译（Godot .NET SDK 默认编译项目目录下所有 `.cs`）。更新插件：
 
-## RiverManager
-### Main
-| Export variable | How it works |
-|--|--|
-| Shader Settings        | The resource that is providing access to current shader parameters. See standard shader description in the next table. |
-| Shape Step Length Divs | How many subdivision the river will have per step along its length. |
-| Shape Step Width Divs  | How many subdivision the river will have along its width. |
-| Shape Smoothness       | How much the shape of the river is relaxed to even out the corners. |
-| Point Widths           | The array containing the values of widths associated with each `Curve` point. (Usually should not be modified) |
-| Curve                  | The internal `Curve` used by river to store all the positions and additional data. (Usually should not be modified) |
+```bash
+git submodule update --remote addons/godot-waterways
+```
 
-### Shader settings
-**Most parameters in the settings section are parsed from the current shader**, the following data describes standard `Water` shader. 
+### 方式 B：直接复制目录
 
-| Export variable | How it works |
-|--|--|
-| **Material**        | _-- Subcategory --_ |
-| Shader Type         | This option allows you to select between built-in `Water` shader, empty `None` shader or your own `Custom` shader. |
-| Custom Shader       | Any custom shader you want to use for the river that will be parsed into this settings resource. |
-| **Albedo**          | _-- Subcategory --_ |
-| Color First         | The shallow color of the water mixed based on the depth set in *Depth*. |
-| Color Second        | The deep color of the water mixed based on the depth set in *Depth*. |
-| Depth               | The water depth at which the far color of the gradient is returned. |
-| Depth Curve         | The interpolation curve used for the depth gradient. |
-| **Transparency**    | _-- Subcategory --_ |
-| Clarity             | How far light can travel in the water before only returning the albedo color. |
-| Depth Curve         | The interpolation curve used for the clarity depth. |
-| Refraction          | How much the background gets bent by the water shape. |
-| **Normal**          | _-- Subcategory --_ |
-| Normal Scale        | The strength of the normal mapping. |
-| Normal Bump Texture | The pattern used for the water. RG channels hold the normal map and B holds a bump or height map used for the foam. |
-| **Flow**            | _-- Subcategory --_ |
-| Speed               | How fast is the river flows. |
-| Base                | Base multiplier of the flow vectors. |
-| Steepness           | Flow vectors multiplied by the steepness of the river. |
-| Distance            | Flow vectors multiplied by the distance field for faster flows further away from shore. |
-| Pressure            | Flow vectors multiplied by a pressure map, to imitate the flow increasing when there is less available space in the river. |
-| Max                 | Clamps the maximum multiplier of the flow vectors. |
-| **Other**           |  _-- Subcategory --_ |
-| UV Scale            | The UV scaling used for textures on the river. |
-| Roughness           | The roughness of the river surface, also affects the blurring that occurs in the refractions. |
-| Edge Fade           | The distance the river fades out when it intesects other objects to give the shore line a softer look. |
-| **Foam**            | _-- Subcategory --_ |
-| Color               | The color of the foam. |
-| Ammount             | Controls the foam cutoff in the shader, you may have to use the foam baking setting to change the amount of foam further. See below. |
-| Steepness           | Gives the option to add in foam where the river is steep. |
-| Smoothness          | Controls how the foam layers are combined to give a sharper or softer look. |
-| **LOD**             | _-- Subcategory --_ |
-| Lod0 Distance       | Controls the cutoff point for whether the shader samples textures twice to create an FBM effect for the waves and foam. |
+把仓库内容复制到宿主工程的 `addons/任意名字/` 目录下（去掉 `.git` 即可），运行一次带窗口的 `godot --path . --import` 生成导入缓存。
 
-### RiverFloatSystem
-| Export variable | How it works |
-|--|--|
-| Max Depth | Max depth of the river, effectively it is the offset of the raycast above of the water. If water height is being checked below the river on `MaxDepth` distance it will just return `DefaulHeight`.  |
-| Default Height | Default height to be returned when there was no river below for given position or water height check was done too deep below the river (see `Max Depth` setting). |
-| Flow Bake Interval | `RiverFloatSystem` is using the original curve of the river, but it is containing too much baked points that are not really needed for flow calculations, this setting is used to create curve copy with bigger intervals for improved perfomance. |
-| Float Layer | Physics layer that is used for river collisions raycasting, just should be using any layer that is not used by anyone else (to prevent any interference). |
+## 启用与配置
 
-| Public Method | How it works |
-|--|--|
-| **float&nbsp;GetWaterHeight(Vector3&nbsp;globalPosition)** | When this method receives global position, it will do a raycast from it and return global height of the river for this point or `DefaultHeight` if river wasn't hit. |
-| **Vector3&nbsp;GetWaterFlowDirection(Vector3&nbsp;globalPosition)** |  When this method receives global position, it will find a nearest baked river point and will interpolate river flow direction from it. The `Vector3` being returned is normalized. |
+1. 在编辑器「项目 → 插件」中勾选 **Godot Waterways**。插件会注册 `RiverManager` 与 `RiverFloatSystem` 两个自定义类型，并在选中 `RiverManager` 时显示 River 工具条。插件也可以不启用，直接在场景里挂脚本使用。
+2. 在 3D 场景中新建 `RiverManager` 节点，在检查器里编辑 `Curve`（贝塞尔曲线）与 `PointWidths`（每个控制点对应的半宽），必要时调整 `ShapeStepLengthDivs`、`ShapeStepWidthDivs`、`ShapeSmoothness`。
+3. 选中 `RiverManager` 后通过工具条增删点、拖动手柄或约束到碰撞体 / 坐标轴 / 平面；`River` 菜单提供：
+   - `Generate MeshInstance3D Sibling`：把当前河面网格复制为独立 `MeshInstance3D`；
+   - `Re-center River (Clears Undo)`：把曲线中心移到节点原点并清空撤销历史；
+   - `Fit Curve to Terrain3D`：把曲线点 Y 贴合到 Terrain3D 表面（可撤销）。
+4. 需要查询水面高度与流向时，在 `RiverManager` 下添加 `RiverFloatSystem` 子节点。它会在网格更新后生成碰撞体（默认物理层 256），对外提供：
+   ```csharp
+   var floatSystem = GetNode<RiverFloatSystem>("RiverManager/RiverFloatSystem");
+   float height = floatSystem.GetWaterHeight(worldPosition);       // 未命中返回 DefaultHeight
+   Vector3 flow = floatSystem.GetWaterFlowDirection(worldPosition); // 归一化流向
+   ```
+5. `RiverManager.ShaderSettings` 管理河面材质：`MatShaderType` 可选内置 `Water`、空 `None` 或自定义 `Custom` 着色器；内置着色器的参数会按前缀自动分组到检查器。
 
-###### That's it, thanks for reading! (c) Tshmofen / Timofey Ivanov
+### 常用参数
+
+| 节点 | 属性 | 默认 | 说明 |
+|---|---|---|---:|
+| `RiverManager` | `Curve` | 两点直线 | 河道中心线 |
+| `RiverManager` | `PointWidths` | `[1, 1]` | 各控制点半宽 |
+| `RiverManager` | `ShapeStepLengthDivs` | `3` | 沿河长度方向细分 |
+| `RiverManager` | `ShapeStepWidthDivs` | `5` | 沿河宽度方向细分 |
+| `RiverManager` | `ShapeSmoothness` | `0.5` | 转角平滑程度 |
+| `RiverManager` | `Terrain3DPath` | 空 | 可选 Terrain3D 节点路径；留空时在当前/编辑场景中查找第一个 Terrain3D |
+| `RiverManager` | `Terrain3DSurfaceOffset` | `0.05` | 贴合 Terrain3D 表面时附加的高度 |
+| `RiverFloatSystem` | `MaxDepth` | `25` | 向下探测水面的最大深度 |
+| `RiverFloatSystem` | `DefaultHeight` | `0` | 未命中水面时的返回值 |
+| `RiverFloatSystem` | `FlowBakeInterval` | `5` | 流向采样曲线的烘焙间隔 |
+| `RiverFloatSystem` | `FloatLayer` | `256` | 水面碰撞体使用的物理层 |
+
+## 运行自带示例
+
+### 方式 1：隔离环境脚本（不污染插件目录）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/run_example.ps1
+# 无头冒烟测试：
+powershell -ExecutionPolicy Bypass -File tools/run_example.ps1 -Headless -Scene example/smoke_test.tscn -QuitAfter 120
+```
+
+脚本会在系统临时目录创建宿主工程，把插件镜像到 `addons/godot-waterways/`，编译并启动 Godot，退出后自动把临时目录移入回收站（加 `-KeepTemp` 可保留排查）。
+
+### 方式 2：挂进宿主工程后直接运行
+
+```bash
+dotnet build
+godot --path . res://addons/godot-waterways/example/river_example.tscn
+godot --headless --path . res://addons/godot-waterways/example/smoke_test.tscn
+```
+
+`example/river_example.tscn` 运行后按空格/回车（`ui_select`）会在河道上游生成一个漂浮方块，可观察它随水流漂动与水面高度查询；`smoke_test.tscn` 跑完会打印 `WATERWAYS_SMOKE_PASS` 并退出。
+
+## 许可证与致谢
+
+MIT License（见 [LICENSE](LICENSE)）。来源与第三方说明见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
